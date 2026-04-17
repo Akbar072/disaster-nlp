@@ -1,0 +1,72 @@
+======================================================================
+  DISASTER CLASSIFIER EVALUATION REPORT
+======================================================================
+
+── Combined Test Set ──────────────────────────────
+  Macro F1    : 0.8252
+  Weighted F1 : 0.8603
+
+                       precision    recall  f1-score   support
+
+infrastructure_damage       0.76      0.84      0.80      1406
+ affected_individuals       0.89      0.93      0.91      2293
+       donation_needs       0.63      0.74      0.68       798
+  rescue_volunteering       0.85      0.86      0.86      3140
+     not_humanitarian       0.91      0.85      0.88      6653
+
+             accuracy                           0.86     14290
+            macro avg       0.81      0.84      0.83     14290
+         weighted avg       0.86      0.86      0.86     14290
+
+
+── CrisisNLP Only ──────────────────────────────
+  Macro F1    : 0.7191
+  Weighted F1 : 0.9233
+
+                       precision    recall  f1-score   support
+
+infrastructure_damage       0.79      0.92      0.85       201
+ affected_individuals       0.88      0.93      0.91       566
+       donation_needs       0.87      0.93      0.90       414
+  rescue_volunteering       0.00      0.00      0.00         0
+     not_humanitarian       0.97      0.92      0.94      1792
+
+             accuracy                           0.92      2973
+            macro avg       0.70      0.74      0.72      2973
+         weighted avg       0.93      0.92      0.92      2973
+
+
+── HumAID Only ──────────────────────────────
+  Macro F1    : 0.8943
+  Weighted F1 : 0.9176
+
+                       precision    recall  f1-score   support
+
+infrastructure_damage       0.85      0.94      0.89      1204
+ affected_individuals       0.93      0.97      0.95      1728
+       donation_needs       0.73      0.85      0.79       384
+  rescue_volunteering       0.92      0.93      0.92      3140
+     not_humanitarian       0.95      0.89      0.92      4861
+
+             accuracy                           0.92     11317
+            macro avg       0.88      0.92      0.89     11317
+         weighted avg       0.92      0.92      0.92     11317
+
+
+======================================================================
+  CROSS-DOMAIN EVALUATION TABLE  (NOVELTY)
+  NOTE: Fill these values after training domain-specific models
+======================================================================
+
+  Train Set            Test Set               Macro F1
+  ----------------------------------------------------
+  CrisisNLP            CrisisNLP            [run eval]
+  CrisisNLP            HumAID               [run eval]
+  HumAID               HumAID               [run eval]
+  HumAID               CrisisNLP            [run eval]
+  Both (merged)        Both (merged)        [run eval]
+
+  Interpretation:
+  - High cross-domain F1 → good generalization
+  - Large gap (in-domain vs cross-domain) → domain shift
+  - This table is a novel research finding

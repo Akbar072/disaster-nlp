@@ -1,0 +1,131 @@
+# ===============================================================
+# config.yaml  --  Central configuration for Disaster NLP Project
+# Edit values here to change behaviour across the whole project.
+# ===============================================================
+
+# --- Paths ---------------------------------------------------
+paths:
+  # Raw data locations (you unzip datasets here)
+  crisisnlp_dir:   "data/crisisnlp"
+  humaid_dir:      "data/humaid"
+  # After preprocessing, cleaned splits go here
+  processed_dir:   "data/processed"
+  # Trained model checkpoints saved here
+  models_dir:      "models/saved"
+  # Evaluation outputs (reports, confusion matrix images)
+  results_dir:     "evaluation/results"
+  # JSON file that caches Nominatim geocoding results
+  # (so we never re-request the same city name twice)
+  geo_cache:       "geolocation/geo_cache.json"
+  # Clustered events JSON (consumed by the dashboard)
+  clusters_file:   "data/processed/clusters.json"
+
+# --- Models --------------------------------------------------
+models:
+  # BERTweet: BERT pretrained on 850M tweets. Perfect for noisy tweet text.
+  # HuggingFace downloads this automatically on first run. ~500 MB.
+  bertweet_model:  "vinai/bertweet-base"
+  # Standard BERT for NER. Smaller, faster, still very accurate.
+  # HuggingFace downloads this automatically on first run. ~440 MB.
+  ner_model:       "bert-base-uncased"
+  # Saved checkpoint filenames (inside models_dir)
+  classifier_ckpt: "disaster_classifier_best.pt"
+  ner_ckpt:        "resource_ner_best.pt"
+
+# --- Geocoding -----------------------------------------------
+geocoding:
+  # Nominatim = free OpenStreetMap geocoder. No API key needed.
+  geocoder: "nominatim"
+  # Nominatim's usage policy: you MUST identify your app + add a delay.
+  user_agent: "disaster_nlp_nit_trichy"
+  # Minimum seconds between Nominatim requests (their policy requires >= 1 sec)
+  request_delay: 1.1
+  # Confidence weights for geo-fusion (Priority 1 is most trusted)
+  confidence:
+    gps_metadata:    1.00   # Exact GPS from tweet metadata
+    hashtag_lookup:  0.85   # Known event hashtag dictionary
+    place_ner:       0.65   # spaCy extracted place -> Nominatim
+    cluster_centroid: 0.30  # Last resort: average of nearby cluster
+
+# --- Classifier Training -------------------------------------
+classifier:
+  max_len:       128        # Max tokens per tweet (tweets are short)
+  batch_size:    16         # Reduce to 8 if you get memory errors on CPU
+  learning_rate: 2.0e-5     # Small LR for fine-tuning pretrained models
+  epochs:        5          # 3-5 epochs is usually enough for fine-tuning
+  warmup_steps:  100        # Gradually increase LR at start (prevents instability)
+  weight_decay:  0.01       # L2 regularization to reduce overfitting
+  seed:          42         # Fixed seed -> reproducible results every run
+
+# --- NER Training --------------------------------------------
+ner:
+  max_len:       128
+  batch_size:    16
+  learning_rate: 3.0e-5
+  epochs:        5
+  seed:          42
+
+# --- Clustering ----------------------------------------------
+clustering:
+  # HDBSCAN parameters:
+  # min_cluster_size: minimum tweets to form a cluster (avoid tiny noise clusters)
+  min_cluster_size:  5
+  # min_samples: controls how conservative the algorithm is (higher = fewer clusters)
+  min_samples:       3
+  # Embedding dimension from BERTweet (768) + 3 extra features (lat, lon, hour)
+  feature_dim:       771
+
+# --- Label Mapping -------------------------------------------
+# Unified labels across both datasets.
+# Original label names from each dataset get mapped to these 5 categories.
+labels:
+  disaster_categories:
+    - "infrastructure_damage"   # Buildings, roads, bridges destroyed
+    - "affected_individuals"    # People injured, missing, displaced
+    - "donation_needs"          # Money, clothing, supplies needed
+    - "rescue_volunteering"     # Rescue operations, volunteer coordination
+    - "not_humanitarian"        # Off-topic, news media, unrelated
+
+  severity_map:
+    # Maps our 5 categories -> severity level (used for alert coloring)
+    infrastructure_damage:  "high"
+    affected_individuals:   "critical"
+    donation_needs:         "medium"
+    rescue_volunteering:    "critical"
+    not_humanitarian:       "none"
+
+# --- API ------------------------------------------------------
+api:
+  host:          "0.0.0.0"
+  port:          8000
+  # Max requests per minute per IP (in-memory rate limiting)
+  rate_limit_rpm: 60
+  # How many test rows to simulate in /simulate_stream before cycling back
+  stream_batch:  500
+
+# --- NER Tags -------------------------------------------------
+# BIO scheme: B = Beginning of entity, I = Inside entity, O = Outside
+# NEED = someone asking for this resource
+# OFFER = someone providing this resource
+ner_tags:
+  - "O"
+  - "B-NEED-FOOD"
+  - "I-NEED-FOOD"
+  - "B-NEED-WATER"
+  - "I-NEED-WATER"
+  - "B-NEED-MEDICAL"
+  - "I-NEED-MEDICAL"
+  - "B-NEED-SHELTER"
+  - "I-NEED-SHELTER"
+  - "B-NEED-RESCUE"
+  - "I-NEED-RESCUE"
+  - "B-OFFER-FOOD"
+  - "I-OFFER-FOOD"
+  - "B-OFFER-WATER"
+  - "I-OFFER-WATER"
+  - "B-OFFER-MEDICAL"
+  - "I-OFFER-MEDICAL"
+  - "B-OFFER-SHELTER"
+  - "I-OFFER-SHELTER"
+  - "B-OFFER-RESCUE"
+  - "I-OFFER-RESCUE"

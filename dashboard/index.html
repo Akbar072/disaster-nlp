@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disaster NLP — Live Dashboard</title>
+
+  <!-- Leaflet.js: Free open-source map library. Renders the world map. -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Leaflet.markercluster: Groups nearby markers so the map isn't cluttered. -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+  <!-- Chart.js: Free charting library for the resource breakdown bar chart. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ── CSS Reset & Base ─────────────────────────────────── */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #0f1117;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Top header bar ──────────────────────────────────── */
+    #header {
+      background: linear-gradient(90deg, #1a1d2e, #0d1321);
+      border-bottom: 2px solid #2a3a5c;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    #header h1 {
+      font-size: 16px;
+      color: #60a5fa;
+      white-space: nowrap;
+    }
+    #header h1 span { color: #f87171; }
+
+    /* ── Counter strip ────────────────────────────────────── */
+    #counters {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .counter-badge {
+      background: #1e2535;
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 12px;
+      border: 1px solid #2a3a5c;
+    }
+    .counter-badge .num { font-size: 18px; font-weight: bold; display: block; }
+    .counter-badge.critical .num { color: #ef4444; }
+    .counter-badge.high     .num { color: #f97316; }
+    .counter-badge.total    .num { color: #60a5fa; }
+
+    /* ── Filter bar ───────────────────────────────────────── */
+    #filter-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 8px 16px;
+      background: #13161f;
+      border-bottom: 1px solid #1e2535;
+      flex-shrink: 0;
+    }
+    #filter-bar label { font-size: 12px; color: #9ca3af; }
+    .filter-btn {
+      padding: 4px 12px;
+      border-radius: 16px;
+      border: 1px solid #374151;
+      background: #1e2535;
+      color: #d1d5db;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: #3b82f6;
+      border-color: #3b82f6;
+      color: white;
+    }
+    select#sev-filter {
+      background: #1e2535;
+      border: 1px solid #374151;
+      color: #d1d5db;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    /* ── Main content area ────────────────────────────────── */
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Map ──────────────────────────────────────────────── */
+    #map {
+      flex: 1;
+      height: 100%;
+    }
+
+    /* ── Sidebar ──────────────────────────────────────────── */
+    #sidebar {
+      width: 340px;
+      min-width: 280px;
+      background: #13161f;
+      border-left: 1px solid #1e2535;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #sidebar-header {
+      padding: 12px 16px;
+      background: #1a1d2e;
+      border-bottom: 1px solid #1e2535;
+      font-size: 13px;
+      font-weight: 600;
+      color: #60a5fa;
+    }
+    #sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+    }
+
+    /* ── Cluster info cards ───────────────────────────────── */
+    .cluster-card {
+      background: #1a1d2e;
+      border-radius: 10px;
+      border: 1px solid #2a3a5c;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .cluster-card h3 {
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: #e2e8f0;
+    }
+    .sev-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .sev-critical { background: #7f1d1d; color: #fca5a5; }
+    .sev-high     { background: #7c2d12; color: #fdba74; }
+    .sev-medium   { background: #713f12; color: #fde68a; }
+    .sev-low      { background: #14532d; color: #86efac; }
+    .sev-none     { background: #1e2535; color: #9ca3af; }
+
+    .info-row {
+      font-size: 11px;
+      color: #9ca3af;
+      margin: 3px 0;
+    }
+    .info-row strong { color: #d1d5db; }
+
+    .tweet-sample {
+      background: #0f1117;
+      border-left: 3px solid #3b82f6;
+      padding: 6px 8px;
+      margin: 4px 0;
+      font-size: 11px;
+      color: #cbd5e1;
+      border-radius: 0 6px 6px 0;
+    }
+
+    /* ── Chart container ──────────────────────────────────── */
+    #chart-container {
+      padding: 12px 14px;
+      border-top: 1px solid #1e2535;
+      background: #1a1d2e;
+    }
+    #chart-container h4 {
+      font-size: 12px;
+      color: #60a5fa;
+      margin-bottom: 8px;
+    }
+    #resourceChart { max-height: 150px; }
+
+    /* ── Bottom bar ───────────────────────────────────────── */
+    #bottom-bar {
+      padding: 8px 16px;
+      background: #1a1d2e;
+      border-top: 2px solid #2a3a5c;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-danger  { background: #dc2626; color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-green   { background: #16a34a; color: white; }
+    .btn-green:hover { background: #15803d; }
+
+    #status-bar {
+      margin-left: auto;
+      font-size: 11px;
+      color: #6b7280;
+    }
+    #status-bar.live { color: #22c55e; }
+    #status-bar.error { color: #ef4444; }
+
+    /* ── Live feed log ────────────────────────────────────── */
+    #live-log {
+      display: none;
+      padding: 8px 14px;
+      max-height: 120px;
+      overflow-y: auto;
+      background: #0a0c14;
+      border-top: 1px solid #1e2535;
+    }
+    #live-log.visible { display: block; }
+    .log-entry {
+      font-size: 11px;
+      font-family: 'Courier New', monospace;
+      padding: 2px 0;
+      border-bottom: 1px solid #1a1d2e;
+    }
+    .log-entry.green  { color: #4ade80; }
+    .log-entry.yellow { color: #facc15; }
+    .log-entry.red    { color: #f87171; }
+
+    /* ── Leaflet popup override ───────────────────────────── */
+    .leaflet-popup-content-wrapper {
+      background: #1a1d2e;
+      color: #e0e0e0;
+      border: 1px solid #2a3a5c;
+    }
+    .leaflet-popup-tip { background: #1a1d2e; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f1117; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────── -->
+<div id="header">
+  <h1>🌍 Disaster NLP — <span>Live Intelligence Dashboard</span></h1>
+  <div id="counters">
+    <div class="counter-badge total">
+      <span class="num" id="cnt-clusters">0</span>Active Clusters
+    </div>
+    <div class="counter-badge critical">
+      <span class="num" id="cnt-critical">0</span>Critical
+    </div>
+    <div class="counter-badge high">
+      <span class="num" id="cnt-high">0</span>High Severity
+    </div>
+    <div class="counter-badge total">
+      <span class="num" id="cnt-tweets">0</span>Posts Analyzed
+    </div>
+  </div>
+</div>
+
+<!-- ── Filter bar ──────────────────────────────────────────── -->
+<div id="filter-bar">
+  <label>Resource:</label>
+  <button class="filter-btn active" data-filter="all">All</button>
+  <button class="filter-btn" data-filter="FOOD">🍱 Food</button>
+  <button class="filter-btn" data-filter="WATER">💧 Water</button>
+  <button class="filter-btn" data-filter="MEDICAL">🏥 Medical</button>
+  <button class="filter-btn" data-filter="SHELTER">🏠 Shelter</button>
+  <button class="filter-btn" data-filter="RESCUE">🚁 Rescue</button>
+  &nbsp;
+  <label>Severity:</label>
+  <select id="sev-filter">
+    <option value="all">All Severities</option>
+    <option value="critical">Critical</option>
+    <option value="high">High</option>
+    <option value="medium">Medium</option>
+    <option value="low">Low</option>
+  </select>
+</div>
+
+<!-- ── Main ────────────────────────────────────────────────── -->
+<div id="main">
+  <div id="map"></div>
+
+  <div id="sidebar">
+    <div id="sidebar-header">📍 Cluster Details</div>
+    <div id="sidebar-content">
+      <p style="color:#6b7280;font-size:12px;padding:8px 0;">
+        Click any map marker to see cluster details here.
+      </p>
+    </div>
+    <div id="chart-container">
+      <h4>Resource Distribution (selected cluster)</h4>
+      <canvas id="resourceChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ── Live feed log ────────────────────────────────────────── -->
+<div id="live-log"></div>
+
+<!-- ── Bottom bar ──────────────────────────────────────────── -->
+<div id="bottom-bar">
+  <button class="btn btn-primary" onclick="loadClusters()">🔄 Refresh</button>
+  <button class="btn btn-green"  id="btn-simulate" onclick="toggleSimulate()">▶ Simulate Live</button>
+  <button class="btn btn-danger" onclick="stopSimulate()" id="btn-stop" style="display:none">⏹ Stop</button>
+  <span id="status-bar">Last updated: never</span>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// Configuration
+// ═══════════════════════════════════════════════════════════════
+const API_BASE   = "http://localhost:8000";
+const REFRESH_MS = 60000;   // Auto-refresh clusters every 60 seconds
+const SIM_DELAY  = 2000;    // 2 seconds between simulated tweets
+
+// ═══════════════════════════════════════════════════════════════
+// Map Initialization
+// ═══════════════════════════════════════════════════════════════
+// Center map on South/Southeast Asia (where many CrisisNLP events are)
+const map = L.map("map").setView([20, 80], 3);
+
+// OpenStreetMap tile layer — completely free, no API key needed
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a> contributors',
+  maxZoom: 18,
+}).addTo(map);
+
+// MarkerClusterGroup: automatically groups nearby markers
+const markerClusterGroup = L.markerClusterGroup({
+  maxClusterRadius: 60,
+  spiderfyOnMaxZoom: true,
+});
+map.addLayer(markerClusterGroup);
+
+// ═══════════════════════════════════════════════════════════════
+// Severity color mapping
+// ═══════════════════════════════════════════════════════════════
+const SEV_COLORS = {
+  critical: "#ef4444",
+  high:     "#f97316",
+  medium:   "#eab308",
+  low:      "#22c55e",
+  none:     "#6b7280",
+};
+
+function makeIcon(severity) {
+  const color = SEV_COLORS[severity] || "#6b7280";
+  // SVG circle icon colored by severity
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+      <circle cx="11" cy="11" r="10" fill="${color}" stroke="white" stroke-width="2" opacity="0.9"/>
+      <circle cx="11" cy="11" r="4"  fill="white" opacity="0.6"/>
+    </svg>`;
+  return L.divIcon({
+    html: svg,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    className: "",
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════
+let allClusters    = [];       // Full cluster data from /clusters
+let activeFilters  = { resource: "all", severity: "all" };
+let simInterval    = null;     // Timer for simulate stream
+let resourceChart  = null;     // Chart.js instance
+let liveMarkers    = [];       // Temporary markers from live simulation
+
+// ═══════════════════════════════════════════════════════════════
+// Load clusters from API
+// ═══════════════════════════════════════════════════════════════
+async function loadClusters() {
+  setStatus("Loading...", "");
+  try {
+    const res  = await fetch(`${API_BASE}/clusters`);
+    const geojson = await res.json();
+    allClusters = geojson.features || [];
+    renderMarkers(allClusters);
+    await updateStats();
+    setStatus(`Last updated: ${new Date().toLocaleTimeString()}`, "live");
+  } catch (e) {
+    setStatus("⚠ API not reachable. Start: uvicorn api.app:app --reload", "error");
+    renderDemoData();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Render markers on map
+// ═══════════════════════════════════════════════════════════════
+function renderMarkers(features) {
+  markerClusterGroup.clearLayers();
+
+  const sevFilter = activeFilters.severity;
+  const resFilter = activeFilters.resource.toLowerCase();
+
+  features.forEach(feature => {
+    const props = feature.properties;
+    const coords = feature.geometry.coordinates; // [lon, lat]
+
+    // Apply severity filter
+    if (sevFilter !== "all" && props.severity !== sevFilter) return;
+
+    // Apply resource filter (check top_hashtags and dominant label loosely)
+    if (resFilter !== "all") {
+      const labelStr = (props.dominant_label || "").toLowerCase();
+      if (!labelStr.includes(resFilter)) return;
+    }
+
+    const lat = coords[1];
+    const lon = coords[0];
+    const icon = makeIcon(props.severity);
+
+    const marker = L.marker([lat, lon], { icon })
+      .bindPopup(buildPopup(props))
+      .on("click", () => showSidebarInfo(props));
+
+    markerClusterGroup.addLayer(marker);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Build popup HTML for a cluster
+// ═══════════════════════════════════════════════════════════════
+function buildPopup(props) {
+  const sevClass = `sev-${props.severity || "none"}`;
+  return `
+    <div style="min-width:200px">
+      <strong>Cluster #${props.cluster_id}</strong>
+      <span class="sev-badge ${sevClass}" style="margin-left:6px">${props.severity}</span>
+      <div style="font-size:11px;margin-top:6px;color:#9ca3af">
+        ${props.tweet_count} tweets · ${props.dominant_label || "unknown"}
+      </div>
+      ${props.top_hashtags && props.top_hashtags.length
+        ? `<div style="font-size:10px;margin-top:4px">#${props.top_hashtags.slice(0,3).join(" #")}</div>`
+        : ""}
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Sidebar info panel
+// ═══════════════════════════════════════════════════════════════
+function showSidebarInfo(props) {
+  const sevClass = `sev-${props.severity || "none"}`;
+  const labelDist = props.label_dist || props.label_distribution || {};
+  const samples = (props.sample_tweets || []).slice(0, 3);
+
+  let tweetsHtml = samples.map(t =>
+    `<div class="tweet-sample">${escHtml(t.substring(0, 120))}${t.length > 120 ? "…" : ""}</div>`
+  ).join("");
+
+  let labelsHtml = Object.entries(labelDist)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<div class="info-row"><strong>${k}:</strong> ${v} tweets</div>`)
+    .join("");
+
+  document.getElementById("sidebar-content").innerHTML = `
+    <div class="cluster-card">
+      <h3>Cluster #${props.cluster_id}
+        <span class="sev-badge ${sevClass}">${props.severity || "none"}</span>
+      </h3>
+      <div class="info-row"><strong>Category:</strong> ${props.dominant_label || "—"}</div>
+      <div class="info-row"><strong>Tweets:</strong> ${props.tweet_count}</div>
+      ${props.start_time ? `<div class="info-row"><strong>From:</strong> ${props.start_time}</div>` : ""}
+      ${props.end_time   ? `<div class="info-row"><strong>To:</strong> ${props.end_time}</div>` : ""}
+      ${props.top_hashtags && props.top_hashtags.length
+        ? `<div class="info-row"><strong>Hashtags:</strong> #${props.top_hashtags.join(" #")}</div>`
+        : ""}
+    </div>
+    <div class="cluster-card">
+      <h3>Label Distribution</h3>
+      ${labelsHtml || '<div class="info-row">No data</div>'}
+    </div>
+    <div class="cluster-card">
+      <h3>Sample Tweets</h3>
+      ${tweetsHtml || '<div class="info-row">No samples</div>'}
+    </div>`;
+
+  // Update resource bar chart
+  updateChart(labelDist);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Chart.js resource breakdown chart
+// ═══════════════════════════════════════════════════════════════
+function updateChart(labelDist) {
+  const labels = Object.keys(labelDist);
+  const values = Object.values(labelDist);
+  const colors = labels.map((_, i) =>
+    ["#3b82f6","#f97316","#22c55e","#ef4444","#a855f7","#14b8a6"][i % 6]
+  );
+
+  if (resourceChart) {
+    resourceChart.destroy();
+  }
+
+  const ctx = document.getElementById("resourceChart").getContext("2d");
+  resourceChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: labels.map(l => l.replace(/_/g," ")),
+      datasets: [{
+        data: values,
+        backgroundColor: colors,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#9ca3af", font: { size: 9 } }, grid: { color: "#1e2535" } },
+        y: { ticks: { color: "#9ca3af", font: { size: 9 } }, grid: { color: "#1e2535" } },
+      },
+      responsive: true,
+      maintainAspectRatio: true,
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Update counter badges from /stats endpoint
+// ═══════════════════════════════════════════════════════════════
+async function updateStats() {
+  try {
+    const res   = await fetch(`${API_BASE}/stats`);
+    const stats = await res.json();
+    document.getElementById("cnt-clusters").textContent = stats.active_clusters   || 0;
+    document.getElementById("cnt-critical").textContent = stats.critical_clusters || 0;
+    document.getElementById("cnt-high").textContent     = stats.high_clusters     || 0;
+    document.getElementById("cnt-tweets").textContent   = stats.total_tweets_analyzed || 0;
+  } catch (e) {
+    // Compute from loaded clusters if API stats fails
+    const nonNoise = allClusters.filter(f => !f.properties.is_noise);
+    document.getElementById("cnt-clusters").textContent = nonNoise.length;
+    document.getElementById("cnt-critical").textContent =
+      nonNoise.filter(f => f.properties.severity === "critical").length;
+    document.getElementById("cnt-high").textContent =
+      nonNoise.filter(f => f.properties.severity === "high").length;
+    document.getElementById("cnt-tweets").textContent =
+      nonNoise.reduce((s, f) => s + (f.properties.tweet_count || 0), 0);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Simulate Live feed
+// ═══════════════════════════════════════════════════════════════
+// EXPLANATION: This calls /simulate_stream every 2 seconds.
+// The backend reads test.csv row by row and returns each tweet's analysis.
+// This gives us a "live" demo without needing the Twitter API.
+// We replay our held-out test set — predictions are genuine (model never
+// saw these during training) and valid for demonstration.
+
+let isSimulating = false;
+
+function toggleSimulate() {
+  if (isSimulating) {
+    stopSimulate();
+  } else {
+    startSimulate();
+  }
+}
+
+function startSimulate() {
+  isSimulating = true;
+  document.getElementById("btn-simulate").style.display = "none";
+  document.getElementById("btn-stop").style.display     = "inline-block";
+  document.getElementById("live-log").classList.add("visible");
+  addLog("▶ Live simulation started — replaying test tweets...", "green");
+  simInterval = setInterval(fetchNextTweet, SIM_DELAY);
+  fetchNextTweet(); // Immediate first call
+}
+
+function stopSimulate() {
+  isSimulating = false;
+  clearInterval(simInterval);
+  document.getElementById("btn-simulate").style.display = "inline-block";
+  document.getElementById("btn-stop").style.display     = "none";
+  addLog("⏹ Simulation stopped.", "yellow");
+}
+
+async function fetchNextTweet() {
+  try {
+    const res  = await fetch(`${API_BASE}/simulate_stream`);
+    const data = await res.json();
+
+    if (data.status === "skipped") return;
+
+    const text     = data.tweet_text || "";
+    const severity = data.severity   || "none";
+    const label    = data.label      || "not_humanitarian";
+
+    // Color-code terminal log: GREEN=non-disaster, YELLOW=low/medium, RED=high/critical
+    let cls = "green";
+    let prefix = "✓ SKIP";
+    if (data.is_disaster) {
+      if (["high", "critical"].includes(severity)) {
+        cls = "red";
+        prefix = "🚨 ALERT";
+      } else {
+        cls = "yellow";
+        prefix = "⚠ NOTE";
+      }
+    }
+
+    addLog(`${prefix} [${severity.toUpperCase()}] ${text.substring(0, 80)}`, cls);
+
+    // If tweet has coordinates, show a temporary live marker on map
+    const geo = data.location || {};
+    if (geo.lat && geo.lon && data.is_disaster) {
+      const icon   = makeIcon(severity);
+      const marker = L.marker([geo.lat, geo.lon], { icon, opacity: 0.8 })
+        .addTo(map)
+        .bindPopup(`
+          <b>Live Tweet [${severity}]</b><br>
+          <small>${escHtml(text.substring(0, 100))}</small>
+        `);
+      liveMarkers.push(marker);
+      // Fade out and remove after 30 seconds
+      setTimeout(() => { marker.remove(); }, 30000);
+    }
+  } catch (e) {
+    addLog("⚠ Cannot reach API — is uvicorn running?", "red");
+    stopSimulate();
+  }
+}
+
+function addLog(msg, cls) {
+  const log  = document.getElementById("live-log");
+  const entry = document.createElement("div");
+  entry.className = `log-entry ${cls}`;
+  entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+  // Keep log from growing too large
+  while (log.children.length > 100) {
+    log.removeChild(log.firstChild);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Filter buttons
+// ═══════════════════════════════════════════════════════════════
+document.querySelectorAll(".filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilters.resource = btn.dataset.filter;
+    renderMarkers(allClusters);
+  });
+});
+
+document.getElementById("sev-filter").addEventListener("change", e => {
+  activeFilters.severity = e.target.value;
+  renderMarkers(allClusters);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// Demo data (shown when API is not running)
+// ═══════════════════════════════════════════════════════════════
+function renderDemoData() {
+  const demoFeatures = [
+    { type:"Feature", geometry:{type:"Point",coordinates:[80.27,13.08]},
+      properties:{cluster_id:1, severity:"critical", tweet_count:45,
+        dominant_label:"rescue_volunteering", top_hashtags:["ChennaiFloods"],
+        sample_tweets:["People trapped near Adyar bridge need rescue"],
+        label_distribution:{rescue_volunteering:30, affected_individuals:15}}},
+    { type:"Feature", geometry:{type:"Point",coordinates:[76.27,10.85]},
+      properties:{cluster_id:2, severity:"high", tweet_count:32,
+        dominant_label:"infrastructure_damage", top_hashtags:["KeralaFloods"],
+        sample_tweets:["Roads blocked near Kochi"],
+        label_distribution:{infrastructure_damage:20, donation_needs:12}}},
+    { type:"Feature", geometry:{type:"Point",coordinates:[-95.37,29.76]},
+      properties:{cluster_id:3, severity:"medium", tweet_count:18,
+        dominant_label:"donation_needs", top_hashtags:["HarveyFlood"],
+        sample_tweets:["Food distribution at community center"],
+        label_distribution:{donation_needs:18}}},
+    { type:"Feature", geometry:{type:"Point",coordinates:[84.12,28.39]},
+      properties:{cluster_id:4, severity:"critical", tweet_count:67,
+        dominant_label:"affected_individuals", top_hashtags:["NepalEarthquake"],
+        sample_tweets:["Survivors need medical help in Kathmandu"],
+        label_distribution:{affected_individuals:40, rescue_volunteering:27}}},
+    { type:"Feature", geometry:{type:"Point",coordinates:[138.0,35.0]},
+      properties:{cluster_id:5, severity:"high", tweet_count:28,
+        dominant_label:"rescue_volunteering", top_hashtags:["TohokuEarthquake"],
+        sample_tweets:["Search and rescue operations ongoing"],
+        label_distribution:{rescue_volunteering:28}}},
+  ];
+  allClusters = demoFeatures;
+  renderMarkers(demoFeatures);
+  document.getElementById("cnt-clusters").textContent = demoFeatures.length;
+  document.getElementById("cnt-critical").textContent = demoFeatures.filter(f => f.properties.severity === "critical").length;
+  document.getElementById("cnt-high").textContent     = demoFeatures.filter(f => f.properties.severity === "high").length;
+  document.getElementById("cnt-tweets").textContent   = demoFeatures.reduce((s, f) => s + f.properties.tweet_count, 0);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Utility
+// ═══════════════════════════════════════════════════════════════
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById("status-bar");
+  el.textContent = msg;
+  el.className   = cls ? `${cls}` : "";
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Auto-refresh every 60 seconds
+// ═══════════════════════════════════════════════════════════════
+setInterval(loadClusters, REFRESH_MS);
+
+// Initial load
+loadClusters();
+</script>
+</body>
+</html>

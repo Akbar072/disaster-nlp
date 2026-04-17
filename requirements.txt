@@ -1,0 +1,73 @@
+# ─────────────────────────────────────────────────────────────
+# requirements.txt  —  Social Media Disaster NLP Project
+# Install everything with:
+#   pip install -r requirements.txt
+# All libraries are FREE and open-source.
+# ─────────────────────────────────────────────────────────────
+
+# ── Core Deep Learning ────────────────────────────────────────
+# torch: The main deep learning framework. Runs models on CPU or GPU.
+torch==2.1.2
+# transformers: HuggingFace library. Lets us download and use BERT/BERTweet
+#               with a single line of code. Downloads models automatically.
+transformers==4.37.2
+# torchcrf: Adds a CRF (Conditional Random Field) layer on top of BERT for NER.
+#           Makes tag sequences grammatically valid (no I-tag after O-tag).
+torchcrf==1.1.0
+
+# ── Data Science Core ─────────────────────────────────────────
+numpy==1.26.3
+pandas==2.1.4
+scikit-learn==1.6          # Train/test split, class weights, metrics
+scipy==1.12.0
+
+# ── NLP Utilities ─────────────────────────────────────────────
+# spacy: Industrial-strength NLP. We use it to find place names (GPE entities).
+#        Must also download the English model: python -m spacy download en_core_web_sm
+spacy==3.7.2
+# emoji: Converts emoji symbols (😢) to text descriptions ("crying face")
+#        so BERT can read them as words.
+emoji==2.9.0
+# langdetect: Detects the language of text (English, French, etc.) using
+#             statistical models. Runs 100% offline after install.
+langdetect==1.0.9
+# wordcloud: Creates word-cloud images for EDA (exploratory data analysis).
+wordcloud==1.9.3
+# seqeval: Evaluates NER models by checking full entity spans, not single tokens.
+seqeval==1.2.2
+
+# ── Geolocation ───────────────────────────────────────────────
+# geopy: Python wrapper for geocoders. We use Nominatim (OpenStreetMap).
+#        Converts "Chennai" → (13.08, 80.27). No API key needed.
+geopy==2.4.1
+
+# ── Clustering ────────────────────────────────────────────────
+# hdbscan: Density-based clustering that finds the number of clusters
+#          automatically. Better than K-Means for unknown # of events.
+hdbscan==0.8.42
+# umap-learn: Reduces 768-dimension BERT vectors to 2D for visualization.
+umap-learn==0.5.5
+
+# ── API Layer ─────────────────────────────────────────────────
+# fastapi: Modern, fast Python web framework. Auto-generates /docs Swagger UI.
+fastapi==0.109.0
+# uvicorn: The web server that runs FastAPI.
+uvicorn==0.27.0
+# pydantic: Data validation for API request/response models.
+pydantic==2.5.3
+
+# ── Visualization ─────────────────────────────────────────────
+matplotlib==3.8.2
+seaborn==0.13.1
+tqdm==4.66.1                 # Progress bars during training loops
+
+# ── Config & Utilities ────────────────────────────────────────
+pyyaml==6.0.1                # Read config.yaml files
+requests==2.31.0             # HTTP calls (for n8n webhook testing)
+colorama==0.4.6              # Colored terminal output in simulate_demo.py
+python-multipart==0.0.6      # File upload support in FastAPI
+
+# ── Jupyter Notebooks ─────────────────────────────────────────
+jupyter==1.0.0
+ipykernel==6.29.0
+ipywidgets==8.1.1
