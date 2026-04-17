@@ -81,7 +81,9 @@ The trained `.pt` checkpoint files are **not included in this repository** (they
 Follow the Training Commands section below. Takes 2–4 hours on CPU, ~20 minutes on GPU.
 
 **Option B — Download pre-trained checkpoints**
-> 📦 Download link: *(add your Google Drive / HuggingFace link here)*
+> 📦 Download links:
+> 📦 Classifier: https://huggingface.co/Akbar072/disaster-nlp-bertweet-classifier
+> 📦 NER Model:  https://huggingface.co/Akbar072/disaster-nlp-bert-crf-ner 
 >
 > Place the downloaded files into `models/saved/`:
 > ```
